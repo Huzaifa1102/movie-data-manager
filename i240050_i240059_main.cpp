@@ -1,4 +1,6 @@
 #include "i240050_i240059_Project.cpp" //import the implementation file
+#include <exception>
+#include <vector>
 
 #ifndef BOLD // bold text and color codes, also checks if bold is already defined
 #define RESET "\033[0m"
@@ -32,6 +34,40 @@ string cleanString(string s)
         }
     }
     return s; // return the cleaned string
+}
+
+vector<string> parseCsvRow(const string &line)
+{
+    vector<string> fields;
+    string field;
+    bool inQuotes = false;
+    for (size_t i = 0; i < line.size(); ++i)
+    {
+        const char c = line[i];
+        if (c == '"')
+        {
+            if (inQuotes && i + 1 < line.size() && line[i + 1] == '"')
+            {
+                field += '"';
+                ++i;
+            }
+            else
+            {
+                inQuotes = !inQuotes;
+            }
+        }
+        else if (c == ',' && !inQuotes)
+        {
+            fields.push_back(field);
+            field.clear();
+        }
+        else
+        {
+            field += c;
+        }
+    }
+    fields.push_back(field);
+    return fields;
 }
 
 void printHeader()
@@ -71,33 +107,27 @@ int main()
     int releaseYearCol = 23; // column 23 holds release year
     int ratingCol = 25;      // column 25 holds rating
     int i = 0;
+    int csvRowNumber = 1;
 
     while (getline(file, line))
-    {                           // each line is read into the line string
-        string fields[50];      // array for the columns
-        int col = 0;            // current column index
-        string temp;            // holds current word
-        bool dubCommas = false; // quotation marks
-
-        for (char c : line)
-        { // loop through every character in the line
-            if (c == '"')
-            {
-                dubCommas = !dubCommas; // toggle the quotation marks bool
-            }
-            else if (c == ',' && !dubCommas)
-            {                         // commas found and not inside title
-                fields[col++] = temp; // cell ended, save temp to fields[]
-                temp = "";            // reset
-            }
-            else
-            {
-                temp += c; // add to buffer
-            }
+    {
+        ++csvRowNumber;
+        vector<string> fields = parseCsvRow(line);
+        const size_t requiredColumns = 26;
+        if (fields.size() < requiredColumns)
+        {
+            cerr << "Skipping malformed CSV row " << csvRowNumber
+                 << ": expected at least " << requiredColumns << " columns, found "
+                 << fields.size() << endl;
+            continue;
         }
-        fields[col++] = temp; // very last column saved
 
         string title = cleanString(fields[titleCol]); // stores columns in strings
+        if (title.empty())
+        {
+            cerr << "Skipping CSV row " << csvRowNumber << ": title is empty" << endl;
+            continue;
+        }
         string actor1 = fields[actor1Col];
         string actor2 = fields[actor2Col];
         string actor3 = fields[actor3Col];
@@ -106,8 +136,19 @@ int main()
         string releaseYear = fields[releaseYearCol];
         string rating = fields[ratingCol];
 
-        float ratingFloat = (rating == "") ? 0.0 : stof(rating);                                              // converts rating into float
-        int releaseYearInt = (releaseYear == "") ? 0 : stoi(releaseYear);                                     // converts release year into an integer
+        float ratingFloat = 0.0f;
+        int releaseYearInt = 0;
+        try
+        {
+            if (!rating.empty()) ratingFloat = stof(rating);
+            if (!releaseYear.empty()) releaseYearInt = stoi(releaseYear);
+        }
+        catch (const exception &error)
+        {
+            cerr << "Skipping CSV row " << csvRowNumber << ": invalid rating/year ("
+                 << error.what() << ")" << endl;
+            continue;
+        }
         ActorNode *actorList = nullptr;                                                                       // actors in the movie
         GenreNode *genreList = nullptr;                                                                       // genres of the movie
         MovieNode *movie = new MovieNode(title, actorList, genreList, director, ratingFloat, releaseYearInt); // creating a new movie node

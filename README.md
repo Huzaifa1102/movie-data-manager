@@ -11,7 +11,7 @@ This **Movie Data Manager System** is a high-performance C++ application designe
 * **Recommendation Engine:** Suggests up to 50 movies based on shared actors, genres, or directors using **Breadth-First Search (BFS)** traversal on a graph.
 * **Shortest Path Discovery:** Finds the "degrees of separation" between any two movies by identifying common links using BFS.
 * **Data Management:** Support for updating movie ratings and deleting entries while maintaining tree balance.
-* **Robust CSV Parsing:** Handles complex strings, including those with internal commas and invisible characters.
+* **Defensive CSV Loading:** Parses quoted fields and escaped double quotes, checks required columns, and skips rows with malformed numeric values instead of indexing past a fixed-width field array.
 
 ---
 
